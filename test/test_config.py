@@ -133,3 +133,30 @@ def test_config_key_changes_with_version(config_from_file, monkeypatch):
     monkeypatch.setattr(unasyncd.config, "VERSION", "99.0.0")
 
     assert old_key != config.key()
+
+
+@pytest.mark.parametrize("selected", ["pkg/a.py", "./pkg/a.py"])
+@pytest.mark.parametrize("configured", [{"pkg/a.py": "out/a.py"}, {"pkg": "out"}])
+def test_bare_source_uses_configured_target(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    selected: str,
+    configured: dict[str, str],
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("pkg").mkdir()
+    Path("pkg/a.py").touch()
+    Path("pkg/b.py").touch()
+    config_file = Path("pyproject.toml")
+    config_file.write_bytes(
+        msgspec.toml.encode({"tool": {"unasyncd": {"files": configured}}})
+    )
+
+    config = load_config(config_file, files={selected: None})
+
+    assert config.files == {"pkg/a.py": "out/a.py"}
+
+
+def test_bare_source_without_configured_target_raises() -> None:
+    with pytest.raises(ValueError, match="No target configured"):
+        load_config(None, files={"a.py": None})
