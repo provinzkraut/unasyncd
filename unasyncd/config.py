@@ -24,7 +24,9 @@ class Config(msgspec.Struct):
     ruff_format: bool
 
     def key(self) -> str:
-        return hashlib.sha1(msgspec.json.encode(self) + VERSION.encode()).hexdigest()
+        # 'check_only' does not influence the output, so it must not change the key
+        config = msgspec.structs.replace(self, check_only=False)
+        return hashlib.sha1(msgspec.json.encode(config) + VERSION.encode()).hexdigest()
 
 
 def _collect_paths(file_names: dict[str, str]) -> dict[str, str]:

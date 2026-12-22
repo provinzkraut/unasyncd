@@ -329,7 +329,7 @@ class Env:
                 source=source_file, target=target_file, transformed=False
             )
 
-        if self.config.cache:
+        if self.config.cache and not self.config.check_only:
             if await self._restore_from_cache(source_file, target_file):
                 return TransformationResult(
                     source=source_file, target=target_file, transformed=True
@@ -342,20 +342,22 @@ class Env:
         else:
             transformed_content = source_content
 
+        transformed = not (
+            await target_file.exists()
+            and await target_file.get_content() == transformed_content
+        )
         transformation_result = TransformationResult(
-            source=source_file, target=target_file, transformed=False
+            source=source_file, target=target_file, transformed=transformed
         )
 
-        if not self.config.check_only:
-            if not (
-                await target_file.exists()
-                and await target_file.get_content() == transformed_content
-            ):
-                await target_file.parent.mkdir(parents=True, exist_ok=True)
-                await target_file.write_text(transformed_content)
-                transformation_result.transformed = True
+        if self.config.check_only:
+            return transformation_result
 
-            await self.set_meta(target_file)
+        if transformed:
+            await target_file.parent.mkdir(parents=True, exist_ok=True)
+            await target_file.write_text(transformed_content)
+
+        await self.set_meta(target_file)
 
         if self.config.cache:
             await self.cache.set(
@@ -378,6 +380,10 @@ class Env:
 
         for c in asyncio.as_completed(fs):
             yield await c
+
+        # a check must not affect what a following run considers up to date
+        if self.config.check_only:
+            return
 
         if self._meta:
             await self.cache.set("meta.json", msgspec.json.encode(self._meta).decode())
