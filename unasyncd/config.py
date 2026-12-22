@@ -81,13 +81,20 @@ def load_config(path: Path | None, **defaults: Any) -> Config:
 
     raw_config.update({k: v for k, v in defaults.items() if v is not None})
 
-    exclude = raw_config.get("exclude", [])
-    per_file_exclude = raw_config.get("per_file_exclude", {})
+    def read(key: str, default: Any) -> Any:
+        # fails for every key that is read but missing from 'SUPPORTED_KEYS', which
+        # would otherwise be reported to users as unsupported
+        if key not in SUPPORTED_KEYS:
+            raise AssertionError(f"{key!r} is missing from SUPPORTED_KEYS")
+        return raw_config.get(key, default)
 
-    extra_replacements = raw_config.get("add_replacements", {})
-    per_file_extra_replacements = raw_config.get("per_file_add_replacements", {})
+    exclude = read("exclude", [])
+    per_file_exclude = read("per_file_exclude", {})
 
-    files = _collect_paths(raw_config.get("files", {}))
+    extra_replacements = read("add_replacements", {})
+    per_file_extra_replacements = read("per_file_add_replacements", {})
+
+    files = _collect_paths(read("files", {}))
 
     return Config(
         files=files,
@@ -99,12 +106,12 @@ def load_config(path: Path | None, **defaults: Any) -> Config:
             file: [*exclude, *per_file_exclude.get(file, [])]
             for file in itertools.chain(files, per_file_exclude)
         },
-        add_editors_note=raw_config.get("add_editors_note", False),
-        transform_docstrings=raw_config.get("transform_docstrings", False),
-        cache=raw_config.get("cache", True),
-        check_only=raw_config.get("check_only", False),
-        force_regen=raw_config.get("force_regen", False),
-        infer_type_checking_imports=raw_config.get("infer_type_checking_imports", True),
-        ruff_fix=raw_config.get("ruff_fix", False),
-        ruff_format=raw_config.get("ruff_format", False),
+        add_editors_note=read("add_editors_note", False),
+        transform_docstrings=read("transform_docstrings", False),
+        cache=read("cache", True),
+        check_only=read("check_only", False),
+        force_regen=read("force_regen", False),
+        infer_type_checking_imports=read("infer_type_checking_imports", True),
+        ruff_fix=read("ruff_fix", False),
+        ruff_format=read("ruff_format", False),
     )
