@@ -7,8 +7,9 @@ from pathlib import Path
 
 import rich
 import rich_click as click
+from rich.markup import escape
 
-from .config import Config, load_config
+from .config import Config, find_unknown_keys, load_config
 from .main import unasync_files
 
 
@@ -134,6 +135,11 @@ def main(
 
     if config_file:
         console.print(f"[cyan]Config file: [yellow][b]{config_file}")
+        for key in find_unknown_keys(config_file):
+            console.print(
+                f"[yellow]Warning:[/] unsupported config key '{escape(key)}' in "
+                f"{escape(str(config_file))}"
+            )
 
     config = load_config(
         path=config_file,
