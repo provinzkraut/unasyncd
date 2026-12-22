@@ -435,6 +435,7 @@ def test_warn_unknown_config_keys(
     assert ("unsupported config key 'update_docstrings'" in result.output) is not quiet
     assert "'cache'" not in result.output
 
+
 def test_transform_add_editors_note(
     runner: CliRunner, source_file: Path, target_file: Path
 ) -> None:
