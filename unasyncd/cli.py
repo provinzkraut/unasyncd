@@ -135,18 +135,26 @@ def main(
     if config_file:
         console.print(f"[cyan]Config file: [yellow][b]{config_file}")
 
-    config = load_config(
-        path=config_file,
-        cache=cache,
-        transform_docstrings=transform_docstrings,
-        add_editors_note=add_editors_note,
-        files=dict(f.split(":", 1) for f in files) if files else None,
-        check_only=check_only,
-        force_regen=force_regen,
-        infer_type_checking_imports=infer_type_checking_imports,
-        ruff_fix=ruff_fix,
-        ruff_format=ruff_format,
-    )
+    selected_files: dict[str, str | None] = {}
+    for file in files:
+        source, _, target = file.partition(":")
+        selected_files[source] = target or None
+
+    try:
+        config = load_config(
+            path=config_file,
+            cache=cache,
+            transform_docstrings=transform_docstrings,
+            add_editors_note=add_editors_note,
+            files=selected_files or None,
+            check_only=check_only,
+            force_regen=force_regen,
+            infer_type_checking_imports=infer_type_checking_imports,
+            ruff_fix=ruff_fix,
+            ruff_format=ruff_format,
+        )
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
 
     if not config.files:
         console.print("[red]No files selected. Quitting")
