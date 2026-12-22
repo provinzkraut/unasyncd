@@ -467,3 +467,28 @@ def test_ruff_fix_pass_file_name(tmp_path, monkeypatch, runner: CliRunner) -> No
         catch_exceptions=False,
     )
     assert target_file.read_text() == textwrap.dedent(expected)
+
+
+def test_check(runner: CliRunner, tmp_path: Path, monkeypatch: MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    source = Path("source.py")
+    target = Path("target.py")
+    source.write_text(TEST_CONTENT)
+    arguments = ["source.py:target.py"]
+
+    # repeated, as a check must not mark anything as up to date
+    for _ in range(2):
+        result = runner.invoke(main, [*arguments, "--check"])
+        assert result.exit_code == 1
+        assert not target.exists()
+
+    assert runner.invoke(main, arguments).exit_code == 1
+    assert target.read_text() == TEST_TRANSFORMED_CONTENT
+    assert runner.invoke(main, [*arguments, "--check"]).exit_code == 0
+
+    source.write_text(TEST_CONTENT.replace("foo", "bar"))
+
+    assert runner.invoke(main, [*arguments, "--check"]).exit_code == 1
+    assert target.read_text() == TEST_TRANSFORMED_CONTENT
+    assert runner.invoke(main, arguments).exit_code == 1
+    assert "def bar()" in target.read_text()
