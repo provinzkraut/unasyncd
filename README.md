@@ -118,6 +118,7 @@ foo()
 ```python
 from typing import AsyncGenerator
 
+
 async def foo() -> AsyncGenerator[str, None]:
     yield "hello"
 ```
@@ -125,6 +126,7 @@ async def foo() -> AsyncGenerator[str, None]:
 *Sync*
 ```python
 from typing import Generator
+
 
 def foo() -> Generator[str, None, None]:
     yield "hello"
@@ -134,9 +136,9 @@ def foo() -> Generator[str, None, None]:
 ```python
 from typing import AsyncIterator
 
+
 class Foo:
-    async def __aiter__(self) -> AsyncIterator[str]:
-        ...
+    async def __aiter__(self) -> AsyncIterator[str]: ...
 
     async def __anext__(self) -> str:
         raise StopAsyncIteration
@@ -146,12 +148,12 @@ class Foo:
 ```python
 from typing import Iterator
 
+
 class Foo:
     def __next__(self) -> str:
         raise StopIteration
 
-    def __iter__(self) -> Iterator[str]:
-        ...
+    def __iter__(self) -> Iterator[str]: ...
 ```
 
 *Async*
@@ -215,27 +217,24 @@ with foo() as something:
 *Async*
 ```python
 class Foo:
-    async def __aenter__(self):
-        ...
+    async def __aenter__(self): ...
 
-    async def __aexit__(self, exc_type, exc_val, exc_tb):
-        ...
+    async def __aexit__(self, exc_type, exc_val, exc_tb): ...
 ```
 
 *Sync*
 ```python
 class Foo:
-    def __enter__(self):
-        ...
+    def __enter__(self): ...
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
-        ...
+    def __exit__(self, exc_type, exc_val, exc_tb): ...
 ```
 
 *Async*
 ```python
 from contextlib import asynccontextmanager
 from typing import AsyncGenerator
+
 
 @asynccontextmanager
 async def foo() -> AsyncGenerator[str, None]:
@@ -246,6 +245,7 @@ async def foo() -> AsyncGenerator[str, None]:
 ```python
 from contextlib import contextmanager
 from typing import Generator
+
 
 @contextmanager
 def foo() -> Generator[str, None, None]:

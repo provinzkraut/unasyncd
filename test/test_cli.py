@@ -419,6 +419,23 @@ def test_transform_source_and_target_changed_no_transformation(
     assert mock_transform.call_count == 2
 
 
+@pytest.mark.parametrize("quiet", [True, False])
+@pytest.mark.usefixtures("mock_unasync_files")
+def test_warn_unknown_config_keys(
+    runner: CliRunner, tmp_path: Path, monkeypatch: MonkeyPatch, quiet: bool
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    Path("pyproject.toml").write_text(
+        "[tool.unasyncd]\nupdate_docstrings = true\ncache = false\n"
+    )
+
+    result = runner.invoke(main, ["--quiet"] if quiet else [])
+
+    assert not result.exception
+    assert ("unsupported config key 'update_docstrings'" in result.output) is not quiet
+    assert "'cache'" not in result.output
+
+
 def test_transform_add_editors_note(
     runner: CliRunner, source_file: Path, target_file: Path
 ) -> None:
