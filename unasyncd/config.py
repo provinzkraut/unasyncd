@@ -66,7 +66,9 @@ def _collect_paths(file_names: dict[str, str]) -> dict[str, str]:
 
 
 def _read_config_file(path: Path) -> dict[str, Any]:
-    return msgspec.toml.decode(path.read_bytes()).get("tool", {}).get("unasyncd", {})
+    pyproject: dict[str, Any] = msgspec.toml.decode(path.read_bytes())
+    config: dict[str, Any] = pyproject.get("tool", {}).get("unasyncd", {})
+    return config
 
 
 def find_unknown_keys(path: Path) -> list[str]:
