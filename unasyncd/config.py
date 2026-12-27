@@ -78,8 +78,41 @@ def find_unknown_keys(path: Path) -> list[str]:
     return sorted(_read_config_file(path).keys() - SUPPORTED_KEYS)
 
 
+def _resolve_targets(
+    selected: dict[str, str | None], configured: dict[str, str]
+) -> dict[str, str]:
+    """Fill in missing target names from the configured ``files`` mapping."""
+    files: dict[str, str] = {}
+    configured_paths: dict[str, str] | None = None
+
+    for source_name, target_name in selected.items():
+        if target_name is not None:
+            files[source_name] = target_name
+            continue
+
+        if configured_paths is None:
+            configured_paths = _collect_paths(configured)
+
+        source_path = Path(source_name)
+        matches = {
+            source: target
+            for source, target in configured_paths.items()
+            if Path(source) == source_path or source_path in Path(source).parents
+        }
+        if not matches:
+            raise ValueError(
+                f"No target configured for {source_name!r}. Add it to 'files' in the "
+                "configuration file or pass it as 'source:target'"
+            )
+        files.update(matches)
+
+    return files
+
+
 def load_config(path: Path | None, **defaults: Any) -> Config:
     raw_config = _read_config_file(path) if path else {}
+
+    configured_files = raw_config.get("files", {})
 
     raw_config.update({k: v for k, v in defaults.items() if v is not None})
 
@@ -96,7 +129,7 @@ def load_config(path: Path | None, **defaults: Any) -> Config:
     extra_replacements = read("add_replacements", {})
     per_file_extra_replacements = read("per_file_add_replacements", {})
 
-    files = _collect_paths(read("files", {}))
+    files = _collect_paths(_resolve_targets(read("files", {}), configured_files))
 
     return Config(
         files=files,

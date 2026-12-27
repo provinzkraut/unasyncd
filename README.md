@@ -508,6 +508,13 @@ But it's also possible to specify the files to be transformed directly:
 unasyncd async_thing.py:aync_thing.py
 ```
 
+If the source file is already listed in the `files` table of the config file, the target
+can be omitted:
+
+```shell
+unasyncd async_thing.py
+```
+
 This will transform `async_thing.py` and write the result back into `sync_thing.py`
 
 ### As a pre-commit hook
