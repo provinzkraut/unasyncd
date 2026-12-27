@@ -9,6 +9,24 @@ import msgspec
 
 from ._version import VERSION
 
+SUPPORTED_KEYS = frozenset(
+    (
+        "add_editors_note",
+        "add_replacements",
+        "cache",
+        "check_only",
+        "exclude",
+        "files",
+        "force_regen",
+        "infer_type_checking_imports",
+        "per_file_add_replacements",
+        "per_file_exclude",
+        "ruff_fix",
+        "ruff_format",
+        "transform_docstrings",
+    )
+)
+
 
 class Config(msgspec.Struct):
     add_editors_note: bool
@@ -24,7 +42,9 @@ class Config(msgspec.Struct):
     ruff_format: bool
 
     def key(self) -> str:
-        return hashlib.sha1(msgspec.json.encode(self) + VERSION.encode()).hexdigest()
+        # 'check_only' does not influence the output, so it must not change the key
+        config = msgspec.structs.replace(self, check_only=False)
+        return hashlib.sha1(msgspec.json.encode(config) + VERSION.encode()).hexdigest()
 
 
 def _collect_paths(file_names: dict[str, str]) -> dict[str, str]:
@@ -43,6 +63,19 @@ def _collect_paths(file_names: dict[str, str]) -> dict[str, str]:
             files[str(source_path)] = str(target_path)
 
     return files
+
+
+def _read_config_file(path: Path) -> dict[str, Any]:
+    pyproject: dict[str, Any] = msgspec.toml.decode(path.read_bytes())
+    config: dict[str, Any] = pyproject.get("tool", {}).get("unasyncd", {})
+    return config
+
+
+def find_unknown_keys(path: Path) -> list[str]:
+    """Return the keys in the config file at ``path`` that are not supported."""
+    if not path.is_file():
+        return []
+    return sorted(_read_config_file(path).keys() - SUPPORTED_KEYS)
 
 
 def _resolve_targets(
@@ -77,25 +110,26 @@ def _resolve_targets(
 
 
 def load_config(path: Path | None, **defaults: Any) -> Config:
-    raw_config = (
-        msgspec.toml.decode(path.read_bytes()).get("tool", {}).get("unasyncd", {})
-        if path
-        else {}
-    )
+    raw_config = _read_config_file(path) if path else {}
 
     configured_files = raw_config.get("files", {})
 
     raw_config.update({k: v for k, v in defaults.items() if v is not None})
 
-    exclude = raw_config.get("exclude", [])
-    per_file_exclude = raw_config.get("per_file_exclude", {})
+    def read(key: str, default: Any) -> Any:
+        # fails for every key that is read but missing from 'SUPPORTED_KEYS', which
+        # would otherwise be reported to users as unsupported
+        if key not in SUPPORTED_KEYS:
+            raise AssertionError(f"{key!r} is missing from SUPPORTED_KEYS")
+        return raw_config.get(key, default)
 
-    extra_replacements = raw_config.get("add_replacements", {})
-    per_file_extra_replacements = raw_config.get("per_file_add_replacements", {})
+    exclude = read("exclude", [])
+    per_file_exclude = read("per_file_exclude", {})
 
-    files = _collect_paths(
-        _resolve_targets(raw_config.get("files", {}), configured_files)
-    )
+    extra_replacements = read("add_replacements", {})
+    per_file_extra_replacements = read("per_file_add_replacements", {})
+
+    files = _collect_paths(_resolve_targets(read("files", {}), configured_files))
 
     return Config(
         files=files,
@@ -107,12 +141,12 @@ def load_config(path: Path | None, **defaults: Any) -> Config:
             file: [*exclude, *per_file_exclude.get(file, [])]
             for file in itertools.chain(files, per_file_exclude)
         },
-        add_editors_note=raw_config.get("add_editors_note", False),
-        transform_docstrings=raw_config.get("transform_docstrings", False),
-        cache=raw_config.get("cache", True),
-        check_only=raw_config.get("check_only", False),
-        force_regen=raw_config.get("force_regen", False),
-        infer_type_checking_imports=raw_config.get("infer_type_checking_imports", True),
-        ruff_fix=raw_config.get("ruff_fix", False),
-        ruff_format=raw_config.get("ruff_format", False),
+        add_editors_note=read("add_editors_note", False),
+        transform_docstrings=read("transform_docstrings", False),
+        cache=read("cache", True),
+        check_only=read("check_only", False),
+        force_regen=read("force_regen", False),
+        infer_type_checking_imports=read("infer_type_checking_imports", True),
+        ruff_fix=read("ruff_fix", False),
+        ruff_format=read("ruff_format", False),
     )
